@@ -55,6 +55,7 @@ Settings and the log are kept in `%LOCALAPPDATA%\WinCleaner`, not in the downloa
 | GPU driver installer leftovers | Contents of `C:\NVIDIA`, `C:\AMD` and the NVIDIA downloader folder |
 | Edge, Chrome, Brave, Vivaldi, Opera, Firefox caches | Skipped while the browser is running |
 | Discord and Microsoft Teams caches | Skipped while the app is running |
+| Steam, Epic Games, Battle.net, EA app, Ubisoft Connect, Riot | Only launcher web caches, logs and dumps. Games, saves, downloads and shader caches are never touched. Skipped while the launcher runs |
 | Crash dumps and error reports | |
 | Old Windows log files | Logs from the last 7 days are kept |
 | Recycle Bin | Cannot be undone |
@@ -62,7 +63,7 @@ Settings and the log are kept in `%LOCALAPPDATA%\WinCleaner`, not in the downloa
 
 ## What is never touched
 
-Documents, Downloads, Desktop, passwords, cookies, browser history, bookmarks, installed programs and system settings.
+Documents, Downloads, Desktop, games and save files, passwords, cookies, browser history, bookmarks, installed programs and system settings.
 
 ## Safety
 

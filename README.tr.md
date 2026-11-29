@@ -55,6 +55,7 @@ Ayarlar ve günlük, indirme klasöründe değil `%LOCALAPPDATA%\WinCleaner` iç
 | Ekran kartı sürücü kurulum artıkları | `C:\NVIDIA`, `C:\AMD` ve NVIDIA indirme klasörünün içi |
 | Edge, Chrome, Brave, Vivaldi, Opera, Firefox önbellekleri | Tarayıcı açıksa atlanır |
 | Discord ve Microsoft Teams önbellekleri | Uygulama açıksa atlanır |
+| Steam, Epic Games, Battle.net, EA app, Ubisoft Connect, Riot | Sadece platformun web önbelleği, günlükleri ve dökümleri. Oyunlara, kayıtlara, indirmelere ve gölgelendirici önbelleğine dokunulmaz. Platform açıksa atlanır |
 | Çökme dökümleri ve hata raporları | |
 | Eski Windows günlük dosyaları | Son 7 günün günlükleri korunur |
 | Geri Dönüşüm Kutusu | Geri alınamaz |
@@ -62,7 +63,7 @@ Ayarlar ve günlük, indirme klasöründe değil `%LOCALAPPDATA%\WinCleaner` iç
 
 ## Asla dokunulmayanlar
 
-Belgeler, İndirilenler, Masaüstü, şifreler, çerezler, tarayıcı geçmişi, yer imleri, kurulu programlar ve sistem ayarları.
+Belgeler, İndirilenler, Masaüstü, oyunlar ve oyun kayıtları, şifreler, çerezler, tarayıcı geçmişi, yer imleri, kurulu programlar ve sistem ayarları.
 
 ## Güvenlik
 
