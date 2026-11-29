@@ -630,6 +630,12 @@ foreach ($time in $times) {
 $Weekly = $false
 try { $Weekly = Get-WcSchedule } catch { $null = $_ }
 $Ui.WeeklyBox.IsChecked = $Weekly
+# After an update, refresh the weekly task's copy so scheduled runs use this version
+if ($Weekly -and (Test-WcAdmin) -and -not $SelfTest) {
+    try {
+        Register-WcSchedule -SourceFolder $PSScriptRoot -Day $Settings.ScheduleDay -Time $Settings.ScheduleTime
+    } catch { $null = $_ }
+}
 Update-View
 $State.Init = $false
 
