@@ -99,6 +99,17 @@ function Get-WcTargetList {
     $W = $env:SystemRoot
     $PD = $env:ProgramData
     $SD = $env:SystemDrive
+    $PF86 = ${env:ProgramFiles(x86)}
+
+    # Steam can be installed anywhere; its own registry key says where
+    $Steam = "$PF86\Steam"
+    try {
+        $steamPath = (Get-ItemProperty -Path 'HKCU:\Software\Valve\Steam' -Name SteamPath -ErrorAction Stop).SteamPath
+        # Only trust the path if Steam is really there, never a bare drive or random folder
+        if ($steamPath -and (Test-Path -LiteralPath (Join-Path $steamPath 'steam.exe'))) {
+            $Steam = $steamPath -replace '/', '\'
+        }
+    } catch { $null = $_ }
 
     function Chromium([string]$Root) {
         @("$Root\*\Cache", "$Root\*\Code Cache", "$Root\*\GPUCache")
@@ -143,6 +154,21 @@ function Get-WcTargetList {
                      "$L\Packages\MSTeams_8wekyb3d8bbwe\LocalCache\Microsoft\MSTeams\EBWebView\*\Cache",
                      "$L\Packages\MSTeams_8wekyb3d8bbwe\LocalCache\Microsoft\MSTeams\EBWebView\*\Code Cache")
            Process = @('ms-teams', 'Teams') }
+        # Game launchers: only their built-in browser caches, logs and dumps.
+        # Games, saves, downloads and shader caches are never touched.
+        @{ Id = 'Steam'; Tr = 'Steam önbelleği ve günlükleri'; En = 'Steam cache and logs'
+           Paths = @("$L\Steam\htmlcache", "$Steam\appcache\httpcache", "$Steam\logs", "$Steam\dumps")
+           Process = @('steam', 'steamwebhelper') }
+        @{ Id = 'EpicGames'; Tr = 'Epic Games önbelleği ve günlükleri'; En = 'Epic Games cache and logs'
+           Paths = @("$L\EpicGamesLauncher\Saved\webcache*", "$L\EpicGamesLauncher\Saved\Logs")
+           Process = @('EpicGamesLauncher', 'EpicWebHelper') }
+        @{ Id = 'GameLaunchers'; Tr = 'Diğer oyun platformları (Battle.net, EA, Ubisoft, Riot)'
+           En = 'Other game launchers (Battle.net, EA, Ubisoft, Riot)'
+           Paths = @("$L\Battle.net\BrowserCaches", "$L\Battle.net\Cache", "$L\Battle.net\Logs",
+                     "$L\Electronic Arts\EA Desktop\Logs", "$L\Electronic Arts\EA Desktop\CEF\BrowserCache",
+                     "$PF86\Ubisoft\Ubisoft Game Launcher\logs",
+                     "$L\Riot Games\Riot Client\Logs")
+           Process = @('Battle.net', 'EADesktop', 'upc', 'RiotClientServices', 'RiotClientUx') }
         @{ Id = 'CrashDumps'; Tr = 'Uygulama çökme dökümleri'; En = 'App crash dumps'
            Paths = @("$L\CrashDumps") }
         @{ Id = 'ErrorReports'; Tr = 'Sistem hata dökümleri ve raporları'; En = 'System crash dumps and error reports'
