@@ -59,12 +59,16 @@ jobs:
           $unexpected | ForEach-Object { Write-Host "::error::$($_.FullyQualifiedErrorId): $($_.Exception.Message) at $($_.InvocationInfo.PositionMessage)" }
           if ($unexpected.Count -gt 0) { exit 1 }
 
-      - name: Window self-test on Windows PowerShell 5.1 (scan only, window not shown)
+      - name: Window self-test on Windows PowerShell 5.1 (changes nothing, window not shown)
         shell: powershell
         run: |
           New-Item -ItemType Directory -Path screenshots -Force | Out-Null
           & .\app\WinCleaner.GUI.ps1 -SelfTest -ScreenshotFolder (Resolve-Path screenshots)
           if (-not $?) { exit 1 }
+
+      - name: Settings apply and undo on Windows PowerShell 5.1
+        shell: powershell
+        run: .\.github\Test-Tweaks.ps1
 
       - name: Launchers start the app and clear the download mark
         shell: powershell
