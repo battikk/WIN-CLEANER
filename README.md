@@ -12,6 +12,7 @@
 
 1. Download the latest zip from [Releases](../../releases) and extract it.
 2. Double-click `WinCleaner.bat` and accept the administrator prompt. The WinCleaner window opens.
+   - The first time, Windows also warns that the file came from the internet. WinCleaner then removes that mark from its own files, so later only the administrator prompt appears.
 3. Press **Scan**. Nothing is deleted while scanning.
 4. Untick any area you want to keep, then press **Clean** and confirm.
 

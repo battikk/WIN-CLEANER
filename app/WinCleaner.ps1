@@ -48,6 +48,7 @@ param(
 
 $ErrorActionPreference = 'Continue'
 Import-Module (Join-Path $PSScriptRoot 'WinCleaner.Core.psm1') -Force
+Unblock-WcFile
 
 # Settings and log live in %LOCALAPPDATA%\WinCleaner, shared with the window and the weekly run
 $SettingsPath = Join-Path (Get-WcDataPath) 'settings.json'
