@@ -69,10 +69,12 @@ jobs:
       - name: Launchers start the app and clear the download mark
         shell: powershell
         run: |
-          # The runner is already administrator, so force the "not elevated" branch too.
+          # The runner is already administrator, so force the console's "not elevated" branch too.
           # The folder name has a space, an apostrophe and an ampersand on purpose.
           foreach ($elevate in $false, $true) {
               foreach ($bat in 'WinCleaner.bat', 'app\WinCleaner-Console.bat') {
+                  $isWindow = $bat -eq 'WinCleaner.bat'
+                  if ($isWindow -and $elevate) { continue }  # it has a single path
                   $root = Join-Path $env:RUNNER_TEMP "Bob's PC & co $(Get-Random)"
                   New-Item -ItemType Directory -Path $root | Out-Null
                   Copy-Item WinCleaner.bat, app -Destination $root -Recurse
@@ -90,12 +92,20 @@ jobs:
                       Set-Content -LiteralPath $f.FullName -Stream Zone.Identifier -Value "[ZoneTransfer]`r`nZoneId=3"
                   }
                   $env:WC_TEST_BAT = $launcher
+                  $before = @((Get-Process powershell -ErrorAction SilentlyContinue).Id)
+                  $titles = @()
                   $p = Start-Process cmd.exe -ArgumentList '/d /s /c ""%WC_TEST_BAT%""' -PassThru
                   $deadline = (Get-Date).AddSeconds(60)
                   do {
-                      Start-Sleep -Milliseconds 500
+                      # Titles of visible windows owned by the new PowerShell processes
+                      foreach ($i in 1..20) {
+                          $titles += @(Get-Process powershell -ErrorAction SilentlyContinue |
+                              Where-Object { $before -notcontains $_.Id -and $_.MainWindowHandle -ne 0 } |
+                              ForEach-Object { $_.MainWindowTitle })
+                          Start-Sleep -Milliseconds 10
+                      }
                       $marked = @($files | Where-Object { Get-Item -LiteralPath $_.FullName -Stream Zone.Identifier -ErrorAction SilentlyContinue })
-                  } while ($marked.Count -gt 1 -and (Get-Date) -lt $deadline)
+                  } while (($marked.Count -gt 1 -or ($isWindow -and $titles -notcontains 'WinCleaner')) -and (Get-Date) -lt $deadline)
                   # Close what this launcher opened (the console version waits at its question)
                   Get-CimInstance Win32_Process -Filter "Name='powershell.exe'" |
                       Where-Object { $_.CommandLine -and $_.CommandLine.Contains($root) } |
@@ -103,6 +113,12 @@ jobs:
                   if (-not $p.HasExited) { Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue }
                   if ($marked.Count -ne 1 -or $marked[0].FullName -ne $other) {
                       throw "$bat (elevate=$elevate): still marked: $($marked.Name -join ', ')"
+                  }
+                  if ($isWindow) {
+                      $titles = @($titles | Select-Object -Unique)
+                      Write-Host "Visible windows: $($titles -join ' | ')"
+                      if ($titles -notcontains 'WinCleaner') { throw 'The WinCleaner window did not become visible' }
+                      if ($titles.Count -ne 1) { throw 'A PowerShell console was visible during start' }
                   }
                   Write-Host "OK: $bat (elevate=$elevate)"
               }
