@@ -5,7 +5,7 @@
 - **Readable source only.** WinCleaner ships as plain PowerShell and a small `.bat` launcher. There is no compiled binary, installer or obfuscated code.
 - **No network access.** The script contains no download, upload or web request commands. The CI workflow fails the build if one is added.
 - **No telemetry.** Nothing about your system is collected or sent anywhere.
-- **Narrow scope.** Only the cache and temporary folders listed in the README are touched. Junctions and symbolic links are never followed, and drive roots and profile folders are blocked.
+- **Narrow scope.** Cleaning touches only the cache and temporary folders listed in the README. Windows settings change only when you apply them on the Settings tab, and only the ones listed in `app/WinCleaner.Tweaks.psm1`. Junctions and symbolic links are never followed, and drive roots and profile folders are blocked.
 
 ## Verifying a release
 

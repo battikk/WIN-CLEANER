@@ -6,11 +6,12 @@
 .DESCRIPTION
     Same cleaning areas and safety rules as WinCleaner.ps1, in a window.
     Scanning and cleaning run in the background so the window stays responsive.
+    A second tab applies common Windows settings with one button; each can be undone there.
     Never accesses the network.
 
 .PARAMETER SelfTest
     Builds the window and runs a scan without showing it, then exits.
-    Used by CI. Deletes nothing.
+    Used by CI. Deletes nothing and changes no settings.
 #>
 [CmdletBinding()]
 param(
@@ -24,11 +25,13 @@ Add-Type -AssemblyName PresentationFramework, PresentationCore, WindowsBase
 
 $ModulePath = Join-Path $PSScriptRoot 'WinCleaner.Core.psm1'
 Import-Module $ModulePath -Force
+Import-Module (Join-Path $PSScriptRoot 'WinCleaner.Tweaks.psm1') -Force
 if (-not $SelfTest) { Unblock-WcFile }
 
 # Settings and log live in %LOCALAPPDATA%\WinCleaner, shared with the console and the weekly run
 $SettingsPath = Join-Path (Get-WcDataPath) 'settings.json'
 $LogPath = Join-Path (Get-WcDataPath) 'WinCleaner.log'
+$TweakBackupPath = Join-Path (Get-WcDataPath) 'settings-backup.json'
 
 $Settings = Get-WcSettings -Path $SettingsPath
 Set-WcLanguage $Settings.Language
@@ -38,7 +41,7 @@ Set-WcLanguage $Settings.Language
 # ---------------------------------------------------------------------------
 $UiTexts = @{
     tr = @{
-        Subtitle     = 'Geçici dosyaları ve önbellekleri güvenle temizler. İnternete bağlanmaz.'
+        Subtitle     = 'Geçici dosyaları temizler, Windows ayarlarını tek tuşla yapar. İnternete bağlanmaz.'
         NotAdmin     = 'Yönetici olarak çalışmıyor, bazı alanlar atlanacak. Tümü için WinCleaner.bat ile açın.'
         Scan         = 'Tara'
         Clean        = 'Temizle'
@@ -59,9 +62,30 @@ $UiTexts = @{
         Error        = 'Hata: {0}'
         AdminNeeded  = 'Bunun için WinCleaner.bat ile yönetici olarak açın.'
         NotScanned   = '–'
+        TabClean     = 'Temizlik'
+        TabTweaks    = 'Ayarlar'
+        TweakGroupRecommended = 'Önerilen'
+        TweakGroupOptional    = 'İsteğe bağlı'
+        TweakIntro   = 'Bilgisayarını tek tuşla ayarla.'
+        TweakIntroDetail = 'Önerilenler işaretli gelir. İstemediğinin işaretini kaldır, sonra düğmeye bas.'
+        TweakApply   = 'Seçilenleri uygula'
+        TweakUndo    = 'Geri al'
+        TweakUndoAll = 'Tümünü geri al'
+        TweakApplied = 'Uygulandı'
+        TweakAlready = 'Zaten ayarlı'
+        TweakNoLimit = 'Sınır yok'
+        TweakLimitCpu    = 'Sınır: {0} işlemci'
+        TweakLimitMemory = 'Bellek sınırı var'
+        TweakNeedsAdmin  = 'Yönetici gerekli'
+        TweakOtherUser   = 'Başka hesap'
+        TweakOtherUserNote = 'WinCleaner başka bir kullanıcının izniyle açıldı. Bu hesabın ayarları buradan değiştirilemez.'
+        TweakFailed  = 'Yapılamadı'
+        TweakDone    = '{0} ayar uygulandı'
+        TweakUndone  = '{0} ayar geri alındı'
+        TweakRestart = 'Hepsinin etkin olması için bilgisayarı yeniden başlat.'
     }
     en = @{
-        Subtitle     = 'Safely removes temporary files and caches. Never connects to the internet.'
+        Subtitle     = 'Cleans temporary files and sets up Windows with one button. Never connects to the internet.'
         NotAdmin     = 'Not running as administrator, some areas will be skipped. Open with WinCleaner.bat for all.'
         Scan         = 'Scan'
         Clean        = 'Clean'
@@ -82,6 +106,27 @@ $UiTexts = @{
         Error        = 'Error: {0}'
         AdminNeeded  = 'Open with WinCleaner.bat as administrator for this.'
         NotScanned   = '–'
+        TabClean     = 'Cleanup'
+        TabTweaks    = 'Settings'
+        TweakGroupRecommended = 'Recommended'
+        TweakGroupOptional    = 'Optional'
+        TweakIntro   = 'Set up your PC with one button.'
+        TweakIntroDetail = 'Recommended ones are ticked. Untick what you do not want, then press the button.'
+        TweakApply   = 'Apply selected'
+        TweakUndo    = 'Undo'
+        TweakUndoAll = 'Undo all'
+        TweakApplied = 'Applied'
+        TweakAlready = 'Already set'
+        TweakNoLimit = 'No limit set'
+        TweakLimitCpu    = 'Limit: {0} processors'
+        TweakLimitMemory = 'Memory limit set'
+        TweakNeedsAdmin  = 'Needs administrator'
+        TweakOtherUser   = 'Other account'
+        TweakOtherUserNote = 'WinCleaner was opened with another user''s permission. Settings of this account cannot be changed here.'
+        TweakFailed  = 'Failed'
+        TweakDone    = '{0} settings applied'
+        TweakUndone  = '{0} settings undone'
+        TweakRestart = 'Restart the PC for all of them to take effect.'
     }
 }
 function T([string]$Key) { $UiTexts[(Get-WcLanguage)][$Key] }
@@ -124,6 +169,34 @@ function T([string]$Key) { $UiTexts[(Get-WcLanguage)][$Key] }
     <Style x:Key="BtnSecondary" TargetType="Button" BasedOn="{StaticResource Btn}">
       <Setter Property="Background" Value="{DynamicResource Card}"/>
       <Setter Property="Foreground" Value="{DynamicResource Fg}"/>
+    </Style>
+    <Style x:Key="BtnSmall" TargetType="Button" BasedOn="{StaticResource BtnSecondary}">
+      <Setter Property="Padding" Value="10,3"/>
+      <Setter Property="FontSize" Value="12"/>
+      <Setter Property="FontWeight" Value="Normal"/>
+    </Style>
+    <Style TargetType="TabItem">
+      <Setter Property="Foreground" Value="{DynamicResource Muted}"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="TabItem">
+            <Border x:Name="Bd" Background="Transparent" BorderBrush="Transparent" BorderThickness="0,0,0,2"
+                    Padding="2,4,2,6" Margin="0,0,22,0" Cursor="Hand">
+              <!-- Font set here, not on TabItem: the page inside the tab would inherit it -->
+              <ContentPresenter ContentSource="Header" TextElement.FontSize="15" TextElement.FontWeight="SemiBold"/>
+            </Border>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsSelected" Value="True">
+                <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource Accent}"/>
+                <Setter Property="Foreground" Value="{DynamicResource Fg}"/>
+              </Trigger>
+              <Trigger Property="IsKeyboardFocused" Value="True">
+                <Setter TargetName="Bd" Property="Background" Value="{DynamicResource Line}"/>
+              </Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
     </Style>
     <Style TargetType="ComboBox">
       <Setter Property="Foreground" Value="{DynamicResource Fg}"/>
@@ -187,7 +260,6 @@ function T([string]$Key) { $UiTexts[(Get-WcLanguage)][$Key] }
     <Grid.RowDefinitions>
       <RowDefinition Height="Auto"/>
       <RowDefinition Height="*"/>
-      <RowDefinition Height="Auto"/>
     </Grid.RowDefinitions>
 
     <DockPanel Grid.Row="0" Margin="0,0,0,16">
@@ -202,34 +274,68 @@ function T([string]$Key) { $UiTexts[(Get-WcLanguage)][$Key] }
       </StackPanel>
     </DockPanel>
 
-    <Border Grid.Row="1" Background="{DynamicResource Card}" CornerRadius="8" Padding="4"
-            BorderBrush="{DynamicResource Line}" BorderThickness="1">
-      <ScrollViewer VerticalScrollBarVisibility="Auto">
-        <StackPanel x:Name="Rows"/>
-      </ScrollViewer>
-    </Border>
+    <TabControl x:Name="Tabs" Grid.Row="1" Background="Transparent" BorderThickness="0" Padding="0">
+      <TabItem x:Name="CleanTab">
+        <Grid Margin="0,12,0,0" TextElement.Foreground="{DynamicResource Fg}">
+          <Grid.RowDefinitions>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+          </Grid.RowDefinitions>
+          <Border Grid.Row="0" Background="{DynamicResource Card}" CornerRadius="8" Padding="4"
+                  BorderBrush="{DynamicResource Line}" BorderThickness="1">
+            <ScrollViewer VerticalScrollBarVisibility="Auto">
+              <StackPanel x:Name="Rows"/>
+            </ScrollViewer>
+          </Border>
 
-    <StackPanel Grid.Row="2" Margin="0,16,0,0">
-      <TextBlock x:Name="Summary" FontSize="17" FontWeight="SemiBold"/>
-      <TextBlock x:Name="Detail" Foreground="{DynamicResource Muted}" Margin="0,2,0,10" TextWrapping="Wrap"/>
-      <ProgressBar x:Name="Progress" Height="6" Minimum="0" Maximum="1" Value="0" BorderThickness="0"
-                   Foreground="{DynamicResource Accent}" Background="{DynamicResource Line}" Margin="0,0,0,14"/>
-      <DockPanel>
-        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
-          <Button x:Name="ScanBtn" Style="{StaticResource BtnSecondary}" Margin="0,0,8,0"/>
-          <Button x:Name="CleanBtn" Style="{StaticResource Btn}" IsEnabled="False"/>
-        </StackPanel>
-        <StackPanel VerticalAlignment="Center">
-          <StackPanel Orientation="Horizontal">
-            <CheckBox x:Name="WeeklyBox" Foreground="{DynamicResource Fg}" VerticalAlignment="Center"/>
-            <ComboBox x:Name="DayBox" Width="112" Margin="10,0,6,0"/>
-            <ComboBox x:Name="TimeBox" Width="80"/>
+          <StackPanel Grid.Row="1" Margin="0,16,0,0">
+            <TextBlock x:Name="Summary" FontSize="17" FontWeight="SemiBold"/>
+            <TextBlock x:Name="Detail" Foreground="{DynamicResource Muted}" Margin="0,2,0,10" TextWrapping="Wrap"/>
+            <ProgressBar x:Name="Progress" Height="6" Minimum="0" Maximum="1" Value="0" BorderThickness="0"
+                         Foreground="{DynamicResource Accent}" Background="{DynamicResource Line}" Margin="0,0,0,14"/>
+            <DockPanel>
+              <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                <Button x:Name="ScanBtn" Style="{StaticResource BtnSecondary}" Margin="0,0,8,0"/>
+                <Button x:Name="CleanBtn" Style="{StaticResource Btn}" IsEnabled="False"/>
+              </StackPanel>
+              <StackPanel VerticalAlignment="Center">
+                <StackPanel Orientation="Horizontal">
+                  <CheckBox x:Name="WeeklyBox" Foreground="{DynamicResource Fg}" VerticalAlignment="Center"/>
+                  <ComboBox x:Name="DayBox" Width="112" Margin="10,0,6,0"/>
+                  <ComboBox x:Name="TimeBox" Width="80"/>
+                </StackPanel>
+                <TextBlock x:Name="WeeklyNote" Foreground="{DynamicResource Muted}" FontSize="11" Margin="20,3,0,0"/>
+                <CheckBox x:Name="AdvancedBox" Foreground="{DynamicResource Fg}" Margin="0,8,0,0"/>
+              </StackPanel>
+            </DockPanel>
           </StackPanel>
-          <TextBlock x:Name="WeeklyNote" Foreground="{DynamicResource Muted}" FontSize="11" Margin="20,3,0,0"/>
-          <CheckBox x:Name="AdvancedBox" Foreground="{DynamicResource Fg}" Margin="0,8,0,0"/>
-        </StackPanel>
-      </DockPanel>
-    </StackPanel>
+        </Grid>
+      </TabItem>
+      <TabItem x:Name="TweakTab">
+        <Grid Margin="0,12,0,0" TextElement.Foreground="{DynamicResource Fg}">
+          <Grid.RowDefinitions>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+          </Grid.RowDefinitions>
+          <Border Grid.Row="0" Background="{DynamicResource Card}" CornerRadius="8" Padding="4"
+                  BorderBrush="{DynamicResource Line}" BorderThickness="1">
+            <ScrollViewer VerticalScrollBarVisibility="Auto">
+              <StackPanel x:Name="TweakRows"/>
+            </ScrollViewer>
+          </Border>
+          <DockPanel Grid.Row="1" Margin="0,16,0,0">
+            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="16,0,0,0">
+              <Button x:Name="TweakUndoAllBtn" Style="{StaticResource BtnSecondary}" Margin="0,0,8,0" IsEnabled="False"/>
+              <Button x:Name="TweakApplyBtn" Style="{StaticResource Btn}" IsEnabled="False"/>
+            </StackPanel>
+            <StackPanel VerticalAlignment="Center">
+              <TextBlock x:Name="TweakSummary" FontSize="17" FontWeight="SemiBold" TextWrapping="Wrap"/>
+              <TextBlock x:Name="TweakDetail" Foreground="{DynamicResource Muted}" Margin="0,2,0,0" TextWrapping="Wrap"/>
+            </StackPanel>
+          </DockPanel>
+        </Grid>
+      </TabItem>
+    </TabControl>
   </Grid>
 </Window>
 '@
@@ -237,7 +343,9 @@ function T([string]$Key) { $UiTexts[(Get-WcLanguage)][$Key] }
 $Window = [Windows.Markup.XamlReader]::Load((New-Object System.Xml.XmlNodeReader $Xaml))
 $Ui = @{}
 foreach ($name in 'LangBox', 'Subtitle', 'AdminNote', 'Rows', 'Summary', 'Detail', 'Progress',
-                  'ScanBtn', 'CleanBtn', 'WeeklyBox', 'DayBox', 'TimeBox', 'WeeklyNote', 'AdvancedBox') {
+                  'ScanBtn', 'CleanBtn', 'WeeklyBox', 'DayBox', 'TimeBox', 'WeeklyNote', 'AdvancedBox',
+                  'Tabs', 'CleanTab', 'TweakTab', 'TweakRows', 'TweakSummary', 'TweakDetail',
+                  'TweakUndoAllBtn', 'TweakApplyBtn') {
     $Ui[$name] = $Window.FindName($name)
 }
 
@@ -331,6 +439,8 @@ function Update-View {
     $Ui.WeeklyNote.Text = T 'WeeklyNote'
     foreach ($item in $Ui.DayBox.Items) { $item.Content = Get-WcDayName $item.Tag }
     $Ui.AdvancedBox.Content = T 'ShowAdvanced'
+    $Ui.CleanTab.Header = T 'TabClean'
+    $Ui.TweakTab.Header = T 'TabTweaks'
 
     foreach ($row in $Rows.Values) {
         $row.NameText.Text = Get-WcTargetName $row.Target
@@ -524,8 +634,201 @@ function Complete-Work {
 $Timer.Add_Tick({ Update-Progress })
 
 # ---------------------------------------------------------------------------
+# Settings tab
+# ---------------------------------------------------------------------------
+$TweakRows = [ordered]@{}
+$TweakHeaders = @{}
+$TweakState = @{ Loaded = $false; Message = ''; Count = 0; Errors = @() }
+
+function New-TweakHeader([string]$Key) {
+    $text = New-Object Windows.Controls.TextBlock
+    $text.FontWeight = 'SemiBold'
+    $text.Margin = '12,12,12,4'
+    $text.SetResourceReference([Windows.Controls.TextBlock]::ForegroundProperty, 'Accent')
+    [void]$Ui.TweakRows.Children.Add($text)
+    $TweakHeaders[$Key] = $text
+}
+
+function New-TweakRow($Tweak) {
+    $border = New-Object Windows.Controls.Border
+    $border.BorderThickness = '0,0,0,1'
+    $border.SetResourceReference([Windows.Controls.Border]::BorderBrushProperty, 'Line')
+    $border.Padding = '12,9,12,9'
+
+    $grid = New-Object Windows.Controls.Grid
+    foreach ($w in '*', 'Auto') {
+        $col = New-Object Windows.Controls.ColumnDefinition
+        $col.Width = $GridLength.ConvertFromString($w)
+        $grid.ColumnDefinitions.Add($col)
+    }
+
+    $name = New-Object Windows.Controls.TextBlock
+    $name.TextWrapping = 'Wrap'
+    $name.SetResourceReference([Windows.Controls.TextBlock]::ForegroundProperty, 'Fg')
+    $note = New-Object Windows.Controls.TextBlock
+    $note.TextWrapping = 'Wrap'
+    $note.FontSize = 12
+    $note.Margin = '0,2,0,0'
+    $note.SetResourceReference([Windows.Controls.TextBlock]::ForegroundProperty, 'Muted')
+    $texts = New-Object Windows.Controls.StackPanel
+    $texts.Margin = '4,0,0,0'
+    [void]$texts.Children.Add($name)
+    [void]$texts.Children.Add($note)
+    $check = New-Object Windows.Controls.CheckBox
+    $check.IsChecked = $Tweak.Recommended
+    $check.Content = $texts
+
+    $status = New-Object Windows.Controls.TextBlock
+    $status.VerticalAlignment = 'Center'
+    $status.SetResourceReference([Windows.Controls.TextBlock]::ForegroundProperty, 'Muted')
+    $undo = New-Object Windows.Controls.Button
+    $undo.Style = $Window.FindResource('BtnSmall')
+    $undo.Margin = '10,0,0,0'
+    $undo.VerticalAlignment = 'Center'
+    $undo.Tag = $Tweak.Id
+    $undo.Add_Click({ param($source) Invoke-Tweak 'undo' @([string]$source.Tag) })
+    $right = New-Object Windows.Controls.StackPanel
+    $right.Orientation = 'Horizontal'
+    $right.Margin = '16,0,0,0'
+    [void]$right.Children.Add($status)
+    [void]$right.Children.Add($undo)
+    [Windows.Controls.Grid]::SetColumn($right, 1)
+
+    [void]$grid.Children.Add($check)
+    [void]$grid.Children.Add($right)
+    $border.Child = $grid
+    [void]$Ui.TweakRows.Children.Add($border)
+
+    [pscustomobject]@{
+        Tweak = $Tweak; Check = $check; NameText = $name; NoteText = $note; StatusText = $status
+        UndoBtn = $undo; Status = ''; CanUndo = $false; Limits = @()
+    }
+}
+
+$AllTweaks = @(Get-WcTweak)
+foreach ($group in $true, $false) {
+    New-TweakHeader $(if ($group) { 'TweakGroupRecommended' } else { 'TweakGroupOptional' })
+    foreach ($t in $AllTweaks | Where-Object { $_.Recommended -eq $group }) { $TweakRows[$t.Id] = New-TweakRow $t }
+}
+
+function Get-TweakStatusText($Row) {
+    switch ($Row.Status) {
+        'Applied' { if ($Row.CanUndo) { T 'TweakApplied' } else { T 'TweakAlready' } }
+        'NoLimit' { T 'TweakNoLimit' }
+        'NeedsAdmin' { T 'TweakNeedsAdmin' }
+        'OtherUser' { T 'TweakOtherUser' }
+        'Failed' { T 'TweakFailed' }
+        default {
+            $cpu = @($Row.Limits | Where-Object { $_.Name -in 'numproc', 'onecpu' })
+            if ($cpu.Count -gt 0) {
+                (T 'TweakLimitCpu') -f $(if ($cpu.Name -contains 'onecpu') { 1 } else { $cpu[0].Value })
+            } elseif (@($Row.Limits).Count -gt 0) { T 'TweakLimitMemory' } else { '' }
+        }
+    }
+}
+
+function Get-SelectedTweak { $TweakRows.Values | Where-Object { $_.Check.IsEnabled -and $_.Check.IsChecked } }
+
+function Update-TweakView {
+    foreach ($key in $TweakHeaders.Keys) { $TweakHeaders[$key].Text = T $key }
+    $Ui.TweakApplyBtn.Content = T 'TweakApply'
+    $Ui.TweakUndoAllBtn.Content = T 'TweakUndoAll'
+    $turkish = (Get-WcLanguage) -eq 'tr'
+    foreach ($row in $TweakRows.Values) {
+        $row.NameText.Text = if ($turkish) { $row.Tweak.Tr } else { $row.Tweak.En }
+        $row.NoteText.Text = if ($turkish) { $row.Tweak.TrNote } else { $row.Tweak.EnNote }
+        $row.StatusText.Text = Get-TweakStatusText $row
+        $row.UndoBtn.Content = T 'TweakUndo'
+        $row.UndoBtn.Visibility = if ($row.CanUndo) { 'Visible' } else { 'Collapsed' }
+        $row.Check.IsEnabled = $row.Status -in 'Available', 'Failed'
+    }
+    if ($TweakState.Message) {
+        $Ui.TweakSummary.Text = (T $TweakState.Message) -f $TweakState.Count
+        $Ui.TweakDetail.Text = if ($TweakState.Count -gt 0) { T 'TweakRestart' } else { '' }
+    } else {
+        $Ui.TweakSummary.Text = T 'TweakIntro'
+        $Ui.TweakDetail.Text = T 'TweakIntroDetail'
+        if (@($TweakRows.Values | Where-Object { $_.Status -eq 'OtherUser' }).Count -gt 0) {
+            $Ui.TweakDetail.Text = T 'TweakOtherUserNote'
+        }
+    }
+    if ($TweakState.Errors.Count -gt 0) {
+        $Ui.TweakDetail.Text = (T 'Error') -f ($TweakState.Errors -join '; ')
+    }
+    $Ui.TweakApplyBtn.IsEnabled = @(Get-SelectedTweak).Count -gt 0
+    $Ui.TweakUndoAllBtn.IsEnabled = @($TweakRows.Values | Where-Object { $_.CanUndo }).Count -gt 0
+}
+
+function Read-TweakRow($Row) {
+    try {
+        $now = Get-WcTweakStatus -Tweak $Row.Tweak -BackupPath $TweakBackupPath
+        $Row.Status = $now.Status
+        $Row.CanUndo = $now.CanUndo
+        $Row.Limits = $now.Limits
+        if ($Row.Status -eq 'NoLimit') { $Row.Check.IsChecked = $false }
+    } catch {
+        $Row.Status = 'Failed'
+        $Row.CanUndo = $false
+        $TweakState.Errors += $_.Exception.Message
+    }
+}
+
+function Import-TweakStatus {
+    $TweakState.Loaded = $true
+    $TweakState.Errors = @()
+    foreach ($row in $TweakRows.Values) { Read-TweakRow $row }
+    Update-TweakView
+}
+
+function Invoke-Tweak([ValidateSet('apply', 'undo')][string]$Mode, [string[]]$Ids) {
+    $TweakState.Message = if ($Mode -eq 'apply') { 'TweakDone' } else { 'TweakUndone' }
+    $TweakState.Count = 0
+    $TweakState.Errors = @()
+    $log = @('--- {0} (settings, {1}) ---' -f (Get-Date -Format 'yyyy-MM-dd HH:mm'), $Mode)
+    $Window.Cursor = [Windows.Input.Cursors]::Wait
+    try {
+        foreach ($id in $Ids) {
+            $row = $TweakRows[$id]
+            $limits = (@($row.Limits | ForEach-Object { ' {0}={1}' -f $_.Name, $_.Value }) -join '')
+            $failed = ''
+            try {
+                if ($Mode -eq 'apply') {
+                    Set-WcTweak -Tweak $row.Tweak -BackupPath $TweakBackupPath
+                } else {
+                    Undo-WcTweak -Tweak $row.Tweak -BackupPath $TweakBackupPath
+                }
+                $TweakState.Count++
+                $log += '{0}: OK{1}' -f $id, $limits
+            } catch {
+                $failed = $_.Exception.Message
+                $TweakState.Errors += '{0}: {1}' -f $row.NameText.Text, $failed
+                $log += '{0}: {1}' -f $id, $failed
+            }
+            Read-TweakRow $row
+            if ($failed) { $row.Status = 'Failed' }
+            # After an undo, do not offer to apply it again right away
+            if ($Mode -eq 'undo') { $row.Check.IsChecked = $false }
+        }
+    } finally {
+        $Window.Cursor = $null
+    }
+    try { Add-Content -LiteralPath $LogPath -Value $log -Encoding UTF8 } catch { $null = $_ }
+    Update-TweakView
+}
+
+# ---------------------------------------------------------------------------
 # Events
 # ---------------------------------------------------------------------------
+# Current settings are read when the tab is first opened, so the window starts as fast as before
+$Ui.Tabs.Add_SelectionChanged({
+    if ($Ui.TweakTab.IsSelected -and -not $TweakState.Loaded) { Import-TweakStatus }
+})
+$Ui.TweakApplyBtn.Add_Click({ Invoke-Tweak 'apply' @(Get-SelectedTweak | ForEach-Object { $_.Tweak.Id }) })
+$Ui.TweakUndoAllBtn.Add_Click({
+    Invoke-Tweak 'undo' @($TweakRows.Values | Where-Object { $_.CanUndo } | ForEach-Object { $_.Tweak.Id })
+})
+foreach ($row in $TweakRows.Values) { $row.Check.Add_Click({ Update-TweakView }) }
+
 $Ui.ScanBtn.Add_Click({
     foreach ($row in $Rows.Values) { $row.Status = ''; $row.Bytes = [long]0; $row.Freed = $null }
     Start-Work 'scan' @($Rows.Keys)
@@ -552,6 +855,7 @@ $Ui.LangBox.Add_SelectionChanged({
     if ($lang -and $lang -ne (Get-WcLanguage)) {
         Set-WcLanguage $lang
         if (-not $State.Busy) { Update-View }
+        Update-TweakView
     }
 })
 
@@ -638,6 +942,7 @@ if ($Weekly -and (Test-WcAdmin) -and -not $SelfTest) {
     } catch { $null = $_ }
 }
 Update-View
+Update-TweakView
 $State.Init = $false
 
 if ($SelfTest) {
@@ -650,6 +955,15 @@ if ($SelfTest) {
             Write-Output ('  {0,-45} {1,12}  {2}' -f $row.NameText.Text, $row.SizeText.Text, $row.StatusText.Text)
         }
         if ($ScreenshotFolder) { Save-WindowImage (Join-Path $ScreenshotFolder "window-$lang.png") }
+
+        $Ui.Tabs.SelectedItem = $Ui.TweakTab
+        Import-TweakStatus
+        if ($TweakState.Errors.Count -gt 0) { throw "Reading settings failed: $($TweakState.Errors -join '; ')" }
+        foreach ($row in $TweakRows.Values) {
+            Write-Output ('  {0,-50} {1}' -f $row.NameText.Text, $row.StatusText.Text)
+        }
+        if ($ScreenshotFolder) { Save-WindowImage (Join-Path $ScreenshotFolder "settings-$lang.png") }
+        $Ui.Tabs.SelectedItem = $Ui.CleanTab
     }
     $Window.Close()
     return

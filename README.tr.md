@@ -1,6 +1,6 @@
 # WinCleaner
 
-**Windows 10 ve 11 için açık kaynak, şeffaf temizleyici.** Sadece yer kaplayan geçici dosyaları ve önbellekleri güvenle siler.
+**Windows 10 ve 11 için açık kaynak, şeffaf temizleyici.** Sadece yer kaplayan geçici dosyaları ve önbellekleri güvenle siler, sık kullanılan Windows ayarlarını tek tuşla yapar.
 
 [English](README.md)
 
@@ -17,6 +17,29 @@
 4. Temizlemek istemediğin alanların işaretini kaldır, **Temizle** düğmesine bas ve onayla.
 
 Pencere, Windows'un açık ya da koyu temasına uyar.
+
+### Ayarlar sekmesi
+
+Yeni format atılmış bir bilgisayar ya da Windows menülerinde ayar aramak istemeyenler için. Önerilen ayarlar işaretli gelir; istemediğinin işaretini kaldır ve **Seçilenleri uygula** düğmesine bas. Düğmeye basmadan hiçbir şey değişmez, haftalık temizlik ayarlara dokunmaz.
+
+| Ayar | Önerilen |
+|---|---|
+| `msconfig` içinde konmuş işlemci veya bellek sınırını kaldır | ✓ |
+| Dosya uzantılarını göster | ✓ |
+| Masaüstüne "Bu bilgisayar" simgesini koy | ✓ |
+| Dosya Gezgini "Bu bilgisayar" ile açılsın | ✓ |
+| Yapışkan Tuşlar uyarısını kapat (5 kez Shift) | ✓ |
+| Windows önerilerini, tanıtım uygulamalarını ve reklam kimliğini kapat | ✓ |
+| Başlat aramasında internet sonuçlarını kapat | |
+| Pano geçmişini aç (Win + V) | |
+| Fare ivmesini kapat | |
+| Xbox oyun kaydını kapat | |
+| Koyu temayı aç | |
+| Başlat düğmesini sola al (Windows 11) | |
+| Görev çubuğuna "Görevi sonlandır" ekle (Windows 11 22H2 ve sonrası) | |
+| Hızlı başlatmayı kapat | |
+
+Eski değerler önce `%LOCALAPPDATA%\WinCleaner\settings-backup.json` dosyasına yazılır; **Geri al** tam olarak eski hâline döndürür. Tek istisna işlemci ve bellek sınırıdır: yalnızca kaldırılır, eski sınır günlüğe yazılır. Sınır yoksa Windows zaten tüm çekirdekleri kullanıyordur, hızlanacak bir şey yoktur. Bazı ayarlar yeniden başlatınca etkin olur.
 
 ### Haftalık otomatik temizlik
 
@@ -39,9 +62,9 @@ Dil, Windows'un görüntü diline göre seçilir (Türkçe ya da İngilizce).
 
 Örnek: `.\app\WinCleaner.ps1 -Tara`
 
-### Ayarlar
+### Ayar dosyası
 
-Ayarlar ve günlük, indirme klasöründe değil `%LOCALAPPDATA%\WinCleaner` içinde tutulur. Pencere seçimlerini oraya kendiliğinden kaydeder. Elle düzenlemek istersen `settings.json` dosyası `Language`, `DisabledAreas` (alan kimlikleri `app/WinCleaner.Core.psm1` içinde), `ScheduleDay` ve `ScheduleTime` değerlerini kabul eder.
+WinCleaner'ın kendi ayarları ve günlük, indirme klasöründe değil `%LOCALAPPDATA%\WinCleaner` içinde tutulur. Pencere seçimlerini oraya kendiliğinden kaydeder. Elle düzenlemek istersen `settings.json` dosyası `Language`, `DisabledAreas` (alan kimlikleri `app/WinCleaner.Core.psm1` içinde), `ScheduleDay` ve `ScheduleTime` değerlerini kabul eder.
 
 ## Neler temizlenir
 
@@ -64,7 +87,7 @@ Ayarlar ve günlük, indirme klasöründe değil `%LOCALAPPDATA%\WinCleaner` iç
 
 ## Asla dokunulmayanlar
 
-Belgeler, İndirilenler, Masaüstü, oyunlar ve oyun kayıtları, şifreler, çerezler, tarayıcı geçmişi, yer imleri, kurulu programlar ve sistem ayarları.
+Belgeler, İndirilenler, Masaüstü, oyunlar ve oyun kayıtları, şifreler, çerezler, tarayıcı geçmişi, yer imleri ve kurulu programlar. Temizlik sistem ayarlarını değiştirmez; bunlar yalnızca Ayarlar sekmesinde uyguladığında değişir.
 
 ## Güvenlik
 
@@ -94,6 +117,7 @@ Windows 10 veya 11 ve içinde hazır gelen Windows PowerShell 5.1. Ek kurulum ge
 - [x] İsteğe bağlı haftalık otomatik temizlik
 - [x] Gelişmiş bölüm (varsayılan kapalı)
 - [x] Onay kutuları, ilerleme çubuğu, açık/koyu tema ile pencereli arayüz
+- [x] Ayarlar sekmesi: sık kullanılan Windows ayarları tek tuşla, geri alınabilir
 
 ## Lisans
 

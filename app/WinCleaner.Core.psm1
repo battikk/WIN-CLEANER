@@ -229,7 +229,8 @@ function Test-WcAdmin { $script:IsAdmin }
 #>
 function Unblock-WcFile {
     $files = @(Join-Path (Split-Path $PSScriptRoot) 'WinCleaner.bat')
-    foreach ($name in 'WinCleaner-Console.bat', 'WinCleaner.ps1', 'WinCleaner.GUI.ps1', 'WinCleaner.Core.psm1') {
+    foreach ($name in 'WinCleaner-Console.bat', 'WinCleaner.ps1', 'WinCleaner.GUI.ps1', 'WinCleaner.Core.psm1',
+                      'WinCleaner.Tweaks.psm1') {
         $files += Join-Path $PSScriptRoot $name
     }
     foreach ($file in $files) {
