@@ -24,6 +24,7 @@ Add-Type -AssemblyName PresentationFramework, PresentationCore, WindowsBase
 
 $ModulePath = Join-Path $PSScriptRoot 'WinCleaner.Core.psm1'
 Import-Module $ModulePath -Force
+if (-not $SelfTest) { Unblock-WcFile }
 
 # Settings and log live in %LOCALAPPDATA%\WinCleaner, shared with the console and the weekly run
 $SettingsPath = Join-Path (Get-WcDataPath) 'settings.json'

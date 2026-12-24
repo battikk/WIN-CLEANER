@@ -12,6 +12,7 @@
 
 1. [Releases](../../releases) sayfasından son zip'i indir ve ayıkla.
 2. `WinCleaner.bat` dosyasına çift tıkla ve yönetici iznini onayla. WinCleaner penceresi açılır.
+   - İlk açılışta Windows, dosyanın internetten indirildiğini belirten bir uyarı da gösterir. WinCleaner bu işareti kendi dosyalarından kaldırır; sonraki açılışlarda yalnızca yönetici izni sorulur.
 3. **Tara** düğmesine bas. Tarama hiçbir şeyi silmez.
 4. Temizlemek istemediğin alanların işaretini kaldır, **Temizle** düğmesine bas ve onayla.
 

@@ -1,8 +1,6 @@
 @echo off
 rem Opens the WinCleaner window as administrator / WinCleaner penceresini yonetici olarak acar
-net session >nul 2>&1
-if %errorlevel% neq 0 (
-    powershell -NoProfile -Command "Start-Process -FilePath '%~f0' -Verb RunAs"
-    exit /b
-)
-start "" powershell -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File "%~dp0app\WinCleaner.GUI.ps1"
+rem PowerShell is started hidden, so no console flashes before the window opens.
+rem It is elevated directly: elevating this .bat again would repeat the security warning.
+set "WC_SCRIPT=%~dp0app\WinCleaner.GUI.ps1"
+powershell -NoProfile -WindowStyle Hidden -Command "Start-Process -FilePath (Join-Path $PSHOME 'powershell.exe') -Verb RunAs -WindowStyle Hidden -ArgumentList ('-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File \"{0}\"' -f $env:WC_SCRIPT)"

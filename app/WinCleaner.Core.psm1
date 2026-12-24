@@ -222,6 +222,21 @@ function Get-WcTargetName($Target) { if ($script:Lang -eq 'tr') { $Target.Tr } e
 
 function Test-WcAdmin { $script:IsAdmin }
 
+<#
+    Removes the "downloaded from the internet" mark from WinCleaner's own files, so
+    Windows asks about them only the first time. Files are named one by one: the
+    folder above may be Downloads, and nothing else there may be touched.
+#>
+function Unblock-WcFile {
+    $files = @(Join-Path (Split-Path $PSScriptRoot) 'WinCleaner.bat')
+    foreach ($name in 'WinCleaner-Console.bat', 'WinCleaner.ps1', 'WinCleaner.GUI.ps1', 'WinCleaner.Core.psm1') {
+        $files += Join-Path $PSScriptRoot $name
+    }
+    foreach ($file in $files) {
+        if (Test-Path -LiteralPath $file) { Unblock-File -LiteralPath $file -ErrorAction SilentlyContinue }
+    }
+}
+
 function Format-WcSize([long]$Bytes) {
     if ($Bytes -lt 0) { return (Get-WcText 'Unknown') }
     if ($Bytes -ge 1GB) { '{0:N2} GB' -f ($Bytes / 1GB) }
@@ -470,6 +485,6 @@ function Unregister-WcSchedule {
     Remove-Item -LiteralPath (Join-Path (Get-WcDataPath) 'app') -Recurse -Force -ErrorAction SilentlyContinue
 }
 
-Export-ModuleMember -Function Set-WcLanguage, Get-WcLanguage, Get-WcDayName, Get-WcDataPath, Get-WcText, Get-WcTargetName, Test-WcAdmin, Format-WcSize,
+Export-ModuleMember -Function Set-WcLanguage, Get-WcLanguage, Get-WcDayName, Get-WcDataPath, Get-WcText, Get-WcTargetName, Test-WcAdmin, Unblock-WcFile, Format-WcSize,
     Get-WcTarget, Get-WcStatus, Measure-WcTarget, Clear-WcTarget, Get-WcSettings, Save-WcSettings,
     Get-WcSchedule, Register-WcSchedule, Unregister-WcSchedule
